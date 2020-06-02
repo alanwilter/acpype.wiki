@@ -2,10 +2,14 @@
 
 To build the package, it is necessary to have `anaconda` installed. The
 files needed to build the package are located in the `recipe` folder.
+
 The`acpype` script is located in the`script` folder so that your path can be found by the `entry_points` of `setup_conda.py`.
+
 After `acpype` script modifications, it is necessary to replace the
 **`version:`** field in the `meta.yaml` files and **`version =`** in the
-`setup_conda.py` file. In `setup_conda.py` you can change the `classifiers`
+`setup_conda.py` file. 
+
+In `setup_conda.py` you can change the `classifiers`
 if, for example, the python version is changed.
 
 To create the `tar.bz2` file it is necessary to be in the same directory
