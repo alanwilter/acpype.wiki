@@ -48,7 +48,7 @@ anaconda upload ~/osx-64/acpype-xxxx.xx.xx.xx-py37_0.tar.bz2
 ## Pip Package
 
 To update the pip package, it is only necessary to modify the
-`__updated__ =` field with the latest version of the Acpype
+`__updated__ =` field with the latest version of the `acpype.py`
 script.
 
 When typing the command 
