@@ -1,3 +1,5 @@
+(check [here](https://github.com/alanwilter/acpype/blob/master/Acpype_API_Jupyter.ipynb) if you like Jupyter)
+
 1. Be sure your have latest [acpype](https://github.com/alanwilter/acpype)
 1. Be sure you have in your `PYTHONPATH` `.../acpype/scripts`
 
