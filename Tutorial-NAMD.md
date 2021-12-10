@@ -1,8 +1,8 @@
-#summary An example illustrating how to use ACPYPE with NAMD
-#labels Phase-Deploy
-= How To Use NAMD with AMBER Output Topologies From ACPYPE =
+# OLD, need to be updated
 
-== Introduction ==
+## How To Use NAMD with AMBER Output Topologies From ACPYPE
+
+### Introduction
 
 This tutorial is to show how to prepare a system to run on NAMD, starting
 with a PDB file for a complex protein/ligand.
@@ -11,33 +11,27 @@ It is a mere proof of concept.
 If you have suggestions about how to improve this tutorial, please send a
 comment (at the bottom of the page).
 
-For this tutorial I use [http://www.ks.uiuc.edu/Research/namd NAMD]. It is free
+For this tutorial I use [NAMD](http://www.ks.uiuc.edu/Research/namd). It is free
 and works fine with AMBER input files, however with some caveats:
 
-    * Polarizable parameters in AMBER are not supported.
-    * NAMD does not support the 10-12 potential terms in some old AMBER versions. When non-zero 10-12 parameter is encountered in PARM file, NAMD will terminate.
-    * NAMD has several exclusion policy options, defined by `exclude`. The way AMBER dealing with exclusions corresponds to the "scaled1-4" in NAMD. So for simulations using AMBER force field, one would specify "exclude scaled1-4" in the configuration file, and set `1-4scaling` to the inverse value of SCEE as would be used in AMBER.
-    * NAMD does not read periodic box lengths in PARM or coordinate file. They must be explicitly specified in NAMD configuration file.
-    * By default, NAMD applies switching functions to the non-bond interactions within the cutoff distance, which helps to improve energy conservation, while AMBER does not use switching functions so it simply truncates the interactions at cutoff. However, if "authentic" AMBER cutoff simulations are desired, the switching functions could be turned off by specifying "switching off" in NAMD configuration file.
-    * NAMD and AMBER may have different default values for some parameters (e.g., the tolerance of SHAKE). One should check [http://www.ks.uiuc.edu/Research/namd/current/ug/node14.html NAMD manual] for accurate descriptions of the NAMD options.
+* Polarizable parameters in AMBER are not supported
+* NAMD does not support the 10-12 potential terms in some old AMBER versions. When non-zero 10-12 parameter is encountered in PARM file, NAMD will terminate.
+* NAMD has several exclusion policy options, defined by `exclude`. The way AMBER dealing with exclusions corresponds to the "scaled1-4" in NAMD. So for simulations using AMBER force field, one would specify "exclude scaled1-4" in the configuration file, and set `1-4scaling` to the inverse value of SCEE as would be used in AMBER.
+* NAMD does not read periodic box lengths in PARM or coordinate file. They must be explicitly specified in NAMD configuration file.
+* By default, NAMD applies switching functions to the non-bond interactions within the cutoff distance, which helps to improve energy conservation, while AMBER does not use switching functions so it simply truncates the interactions at cutoff. However, if "authentic" AMBER cutoff simulations are desired, the switching functions could be turned off by specifying "switching off" in NAMD configuration file.
+* NAMD and AMBER may have different default values for some parameters (e.g., the tolerance of SHAKE). One should check [NAMD manual](http://www.ks.uiuc.edu/Research/namd/current/ug/node14.html) for accurate descriptions of the NAMD options.
 
-*NB:* One doesn't really need *acpype*, only *antechamber* to do it, but I
-believe *acpype* makes this chore easier.
+*NB:* One doesn't really need `acpype`, only `antechamber` to do it, but I believe `acpype` makes this chore easier.
 
-== Running an Example ==
+## Running an Example
 
-This is for protein 1BVG.pdb (get it at [http://www.pdb.org PDB]), a homodimer
-(HIV protease) with a ligand called DMP. We will use force field AMBER99SB.
+This is for protein `1BVG.pdb` (get it at [PDB](http://www.pdb.org )), a homodimer (HIV protease) with a ligand called DMP. We will use force field AMBER99SB.
 
-Luckily, this pdb file has all hydrogens for the ligand, which is necessary for
-*antechamber*. One can use either, e.g., `babel -h _mol_w/o_H_.pdb _mol_with_H.pdb`
-or [http://www.yasara.org YASARA View] to automatically add missing hydrogens to
-your compound. The former just puts 'H' for atom names while the latter puts
-more meaningful atom name, e.g., 'HCA' for a H bonded to a CA and not a simply
-'H' as *babel* does.
+Luckily, this pdb file has all hydrogens for the ligand, which is necessary for `antechamber`. One can use either, e.g., `obabel -h _mol_w/o_H_.pdb _mol_with_H.pdb` or [YASARA View](http://www.yasara.org) to automatically add missing hydrogens to your compound. The former just puts 'H' for atom names while the latter puts more meaningful atom name, e.g., 'HCA' for a H bonded to a CA and not a simply 'H' as `obabel` does.
 
 In a script-like way:
-{{{
+
+```bash
 # Assuming 1BVG.pdb, create Ligand.pdb
 wget -c "http://www.pdb.org/pdb/download/downloadFile.do?fileFormat=pdb&compression=NO&structureId=1BVG" -O 1BVG.pdb
 grep 'HETATM' 1BVG.pdb>| Ligand.pdb
@@ -103,16 +97,15 @@ namd2 +p2 run_namd.conf >| run_namd2.log
 
 # Visualise with VMD
 vmd -parm7 ComplexAmber.prmtop -rst7 ComplexAmber.inpcrd run_namd.dcd
-}}}
+```
 
-== Comparing NAMD with GROMACS ==
+## Comparing NAMD with GROMACS
 
-Now, let's take AMBER input files (`ComplexAmber.prmtop` and `ComplexAmber.inpcrd`)
-and convert them to GROMACS input files right for simulations for the very same
-molecular system.
+Now, let's take AMBER input files (`ComplexAmber.prmtop` and `ComplexAmber.inpcrd`) and convert them to GROMACS input files right for simulations for the very same molecular system.
 
 In a script-like way:
-{{{
+
+```bash
 acpype -p ComplexAmber.prmtop -x ComplexAmber.inpcrd
 
 # Create em.mdp file
@@ -183,15 +176,16 @@ om-mpirun -n 2 mdrun_mpi -v -deffnm md
 
 # Visualise with VMD
 vmd md.gro md.trr
-}}}
+```
 
 Voila!
 
-====NOTE====
-    * I am trying to set up here the same simulation conditions for NAMD 2.7 and GROMACS 4.0.4, althought NAMD runs in double precision while GROMACS in single precision.
-    * GROMACS is much faster than NAMD in my Mac Intel Duo Core 2Ghz:
-        * 1 proc.: 694%
-        * 2 proc.: 624%
-    * But NAMD scales better when using 2 proc.:
-        * gain of 80% for NAMD
-        * gain of 64% for GROMACS
+### NOTE
+
+* I am trying to set up here the same simulation conditions for NAMD 2.7 and GROMACS 4.0.4, althought NAMD runs in double precision while GROMACS in single precision.
+* GROMACS is much faster than NAMD in my Mac Intel Duo Core 2Ghz:
+  * 1 proc.: 694%
+  * 2 proc.: 624%
+* But NAMD scales better when using 2 proc.:
+  * gain of 80% for NAMD
+  * gain of 64% for GROMACS
