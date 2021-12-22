@@ -1,8 +1,6 @@
-# OLD, need to be updated
+# How To Use NAMD with AMBER Output Topologies From ACPYPE
 
-## How To Use NAMD with AMBER Output Topologies From ACPYPE
-
-### Introduction
+## Introduction
 
 This tutorial is to show how to prepare a system to run on NAMD, starting
 with a PDB file for a complex protein/ligand.
@@ -18,7 +16,7 @@ and works fine with AMBER input files, however with some caveats:
 * NAMD does not support the 10-12 potential terms in some old AMBER versions. When non-zero 10-12 parameter is encountered in PARM file, NAMD will terminate.
 * NAMD has several exclusion policy options, defined by `exclude`. The way AMBER dealing with exclusions corresponds to the "scaled1-4" in NAMD. So for simulations using AMBER force field, one would specify "exclude scaled1-4" in the configuration file, and set `1-4scaling` to the inverse value of SCEE as would be used in AMBER.
 * NAMD does not read periodic box lengths in PARM or coordinate file. They must be explicitly specified in NAMD configuration file.
-* By default, NAMD applies switching functions to the non-bond interactions within the cutoff distance, which helps to improve energy conservation, while AMBER does not use switching functions so it simply truncates the interactions at cutoff. However, if "authentic" AMBER cutoff simulations are desired, the switching functions could be turned off by specifying "switching off" in NAMD configuration file.
+* By default, NAMD applies switching functions to the non-bond interactions within the cut-off distance, which helps to improve energy conservation, while AMBER does not use switching functions so it simply truncates the interactions at cut-off. However, if "authentic" AMBER cut-off simulations are desired, the switching functions could be turned off by specifying "switching off" in NAMD configuration file.
 * NAMD and AMBER may have different default values for some parameters (e.g., the tolerance of SHAKE). One should check [NAMD manual](http://www.ks.uiuc.edu/Research/namd/current/ug/node14.html) for accurate descriptions of the NAMD options.
 
 *NB:* One doesn't really need `acpype`, only `antechamber` to do it, but I believe `acpype` makes this chore easier.
@@ -33,11 +31,11 @@ In a script-like way:
 
 ```bash
 # Assuming 1BVG.pdb, create Ligand.pdb
-wget -c "http://www.pdb.org/pdb/download/downloadFile.do?fileFormat=pdb&compression=NO&structureId=1BVG" -O 1BVG.pdb
+wget http://www.ebi.ac.uk/pdbe/entry-files/download/pdb1bvg.ent -O 1BVG.pdb
 grep 'HETATM' 1BVG.pdb>| Ligand.pdb
 
 # Edit 1BVG.pdb and create ComplexAmber.pdb
-sed s/HIS\ /HID\ /g 1BVG.pdb | sed s/H1\ \ PRO/H3\ \ PRO/g >| ComplexAmber.pdb
+sed s/HIS\ /HID\ /g 1BVG.pdb >| ComplexAmber.pdb
 
 # Generate Ligand topology file with acpype (GAFF)
 acpype -i Ligand.pdb
@@ -45,8 +43,9 @@ acpype -i Ligand.pdb
 # Create a input file with commands for tleap and run it
 cat << EOF >| leap.in
 verbosity 1
-source leaprc.ff99SB
+source leaprc.protein.ff14SB
 source leaprc.gaff
+source leaprc.water.tip3p
 loadoff Ligand.acpype/Ligand_AC.lib
 loadamberparams Ligand.acpype/Ligand_AC.frcmod
 complex = loadpdb ComplexAmber.pdb
@@ -90,13 +89,39 @@ run            1000 ;# 2ps
 EOF
 
 # Run NAMD
-namd2 run_namd.conf >| run_namd.log
+# +pN where N is the number of cores available:
+namd2 +p4 run_namd.conf >| run_namd2.log
 
-# if dual core is available:
-namd2 +p2 run_namd.conf >| run_namd2.log
+# Create vmd.tcl file
+cat << EOF >| vmd.tcl
+display projection Orthographic
+display rendermode GLSL
+mol modselect 0 0 protein
+mol modstyle 0 0 NewCartoon 0.300000 10.000000 4.100000 0
+mol modcolor 0 0 Structure
+mol addrep 0
+mol modselect 1 0 noh and resname DMP
+mol modstyle 1 0 Licorice 0.300000 12.000000 12.000000
+mol modcolor 1 0 Type
+color Type C white
+mol addrep 0
+mol modselect 2 0 noh same resid as within 8 of resname DMP
+mol modstyle 2 0 Licorice 0.200000 12.000000 12.000000
+mol addrep 0
+mol modselect 3 0 noh same resid as within 8 of resname DMP
+mol representation Licorice 0.200000 12.000000 12.000000
+mol modstyle 3 0 HBonds 3.000000 20.000000 1.000000
+mol modcolor 3 0 ColorID 0
+mol modstyle 3 0 HBonds 3.000000 20.000000 6.000000
+mol modcolor 3 0 ColorID 4
+mol smoothrep 0 0 5
+mol smoothrep 0 1 5
+mol smoothrep 0 2 5
+mol smoothrep 0 3 5
+EOF
 
 # Visualise with VMD
-vmd -parm7 ComplexAmber.prmtop -rst7 ComplexAmber.inpcrd run_namd.dcd
+vmd -parm7 ComplexAmber.prmtop -rst7 ComplexAmber.inpcrd run_namd.dcd -e vmd.tcl
 ```
 
 ## Comparing NAMD with GROMACS
@@ -106,11 +131,12 @@ Now, let's take AMBER input files (`ComplexAmber.prmtop` and `ComplexAmber.inpcr
 In a script-like way:
 
 ```bash
-acpype -p ComplexAmber.prmtop -x ComplexAmber.inpcrd
+acpype -p ComplexAmber.prmtop -x ComplexAmber.inpcrd -b case2
 
 # Create em.mdp file
 cat << EOF >| em.mdp
 define                   = -DFLEXIBLE
+cutoff-scheme            = verlet
 integrator               = cg ; steep
 nsteps                   = 200
 constraints              = none
@@ -118,37 +144,41 @@ emtol                    = 10.0
 nstcgsteep               = 10 ; do a steep every 10 steps of cg
 emstep                   = 0.01 ; used with steep
 nstcomm                  = 1
+nstcalcenergy            = 1
 coulombtype              = PME
 ns_type                  = grid
 rlist                    = 1.0
-rcoulomb                 = 1.0
+rcoulomb                 = 1.4
 rvdw                     = 1.4
 Tcoupl                   = no
 Pcoupl                   = no
 gen_vel                  = no
-nstxout                  = 0 ; write coords every # step
-optimize_fft             = yes
+nstxout                  = 1 ; write coords every # step
 EOF
 
 # Create md.mdp file
 cat << EOF >| md.mdp
+cutoff-scheme            = verlet
 integrator               = md
 nsteps                   = 1000
 dt                       = 0.002
 constraints              = all-bonds
 nstcomm                  = 1
+nstcalcenergy            = 1
 ns_type                  = grid
-rlist                    = 1.2
+rlist                    = 1.1
 rcoulomb                 = 1.1
-rvdw                     = 1.0
-vdwtype                  = shift
+rvdw                     = 1.1
+vdwtype                  = Cut-off
+vdw_modifier             = Force-switch
 rvdw-switch              = 0.9
+rcoulomb-switch          = 1.06
 coulombtype              = PME-Switch
 Tcoupl                   = v-rescale
 tau_t                    = 0.1 0.1
 tc-grps                  = protein non-protein
 ref_t                    = 300 300
-Pcoupl                   = parrinello-rahman
+Pcoupl                   = Berendsen ;parrinello-rahman
 Pcoupltype               = isotropic
 tau_p                    = 0.5
 compressibility          = 4.5e-5
@@ -157,35 +187,46 @@ gen_vel                  = yes
 nstxout                  = 2 ; write coords every # step
 lincs-iter               = 2
 DispCorr                 = EnerPres
-optimize_fft             = yes
 EOF
 
-# Run minimisaton
-grompp -f em.mdp -c ComplexAmber_GMX.gro -p ComplexAmber_GMX.top -o em.tpr
-mdrun -v -deffnm em
+# Run minimisation
+gmx grompp -f em.mdp -c case2.amb2gmx/case2_GMX.gro -p case2.amb2gmx/case2_GMX.top -o em.tpr
+gmx mdrun -ntmpi 1 -v -deffnm em
 
 # Run a short simulation
-grompp -f md.mdp -c em.gro -p ComplexAmber_GMX.top -o md.tpr
-mdrun -v -deffnm md
-
-# or with openmpi, for a dual core
-grompp -f em.mdp -c ComplexAmber_GMX.gro -p ComplexAmber_GMX.top -o em.tpr
-om-mpirun -n 2 mdrun_mpi -v -deffnm em
-grompp -f md.mdp -c em.gro -p ComplexAmber_GMX.top -o md.tpr
-om-mpirun -n 2 mdrun_mpi -v -deffnm md
+gmx grompp -f md.mdp -c em.gro -p case2.amb2gmx/case2_GMX.top -o md.tpr
+gmx mdrun -ntmpi 1 -v -deffnm md
 
 # Visualise with VMD
-vmd md.gro md.trr
+vmd md.gro md.trr -e vmd.tcl
 ```
 
 Voila!
+*(updated on `22 Dec 2021`)*
 
-### NOTE
+<!-- ### NOTE
 
-* I am trying to set up here the same simulation conditions for NAMD 2.7 and GROMACS 4.0.4, althought NAMD runs in double precision while GROMACS in single precision.
-* GROMACS is much faster than NAMD in my Mac Intel Duo Core 2Ghz:
-  * 1 proc.: 694%
-  * 2 proc.: 624%
-* But NAMD scales better when using 2 proc.:
-  * gain of 80% for NAMD
-  * gain of 64% for GROMACS
+* I am trying to set up here the same simulation conditions for NAMD 2.7 and GROMACS 2019.1, althought NAMD runs in double precision while GROMACS in single precision.
+* GROMACS is much faster than NAMD in my Mac Intel Dual-Core i5 2.6Ghz:
+  * 1 proc.: 2x
+  * 4 proc.: 1.46x
+* But NAMD scales better when using 4 proc.:
+  * gain of 94% for NAMD
+  * gain of 41% for GROMACS
+
+namd2 +p1 run_namd.conf >| run_namd2.log  229.79s user 6.42s system 93% cpu 4:13.09 total
+namd2 +p4 run_namd.conf >| run_namd2.log  404.48s user 8.85s system 316% cpu 2:10.40 total
+
+bash run_gmx.sh  120.26s user 2.49s system 97% cpu 2:06.25 total
+step 1000, remaining wall clock time:     0 s
+               Core t (s)   Wall t (s)        (%)
+       Time:       73.296       73.307      100.0
+                 (ns/day)    (hour/ns)
+Performance:        2.360       10.171
+
+bash run_gmx.sh  238.64s user 7.99s system 278% cpu 1:28.52 total
+step 1000, remaining wall clock time:     0 s
+               Core t (s)   Wall t (s)        (%)
+       Time:      192.204       48.053      400.0
+                 (ns/day)    (hour/ns)
+Performance:        3.600        6.667 -->

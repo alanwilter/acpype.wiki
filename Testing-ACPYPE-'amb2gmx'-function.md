@@ -1,9 +1,11 @@
+# Using `ACPYPE` to convert systems from `AMBER` to `GROMACS`
+
 ## Summarising
 
-  * Using ACPYPE to convert AMBER _prmtop_ and _inpcrd_ files to GROMACS and the relative error for the total potential energy for a single point calculation is inferior to 0.009%, at the same range of error of [http://ffamber.cnsm.csulb.edu/#validation](ffAMBER).
-  * Using **amb2gmx.pl** or even the modified **amb2gmx_dihe.pl** (kindly provided by Guillem Portella), and the relative error is at least 0.017%, roughly twofold above ACPYPE's error.
-  * If converting AMBER improper and proper dihedrals to GROMACS, the latter by using the multiple terms instead of RBs, and using `funct = 1` for all improper and proper dihedrals (instead of `9` and `4`), the results are simply the same.
-  * ACPYPE is an alternative way to use PARMBSC0 in GROMACS.
+* Using ACPYPE to convert AMBER _prmtop_ and _inpcrd_ files to GROMACS and the relative error for the total potential energy for a single point calculation is inferior to 0.009%, at the same range of error of [http://ffamber.cnsm.csulb.edu/#validation](ffAMBER).
+* Using **amb2gmx.pl** or even the modified **amb2gmx_dihe.pl** (kindly provided by Guillem Portella), and the relative error is at least 0.017%, roughly twofold above ACPYPE's error.
+* If converting AMBER improper and proper dihedrals to GROMACS, the latter by using the multiple terms instead of RBs, and using `funct = 1` for all improper and proper dihedrals (instead of `9` and `4`), the results are simply the same.
+* ACPYPE is an alternative way to use PARMBSC0 in GROMACS.
 
 ### Table Sander ff99SB x ff99BSC0
 
@@ -305,3 +307,5 @@ Potential                   8194.35         --          0          0  (kJ/mol)
 ### NOTE: R4, R9 and R10 give absolutely the same results!!!
 ### R10 also tested with Gromacs 4.0.5 and gave the same result
 ```
+
+*(updated on `22 Dec 2021`)*

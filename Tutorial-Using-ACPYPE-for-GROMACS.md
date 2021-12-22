@@ -1,6 +1,4 @@
-# OLD, need to be updated
-#### An example illustrating how to use ACPYPE with GROMACS
-
+# An example illustrating how to use ACPYPE with GROMACS
 
 ## Introduction
 
@@ -11,30 +9,25 @@ It is a mere proof of concept. One should be aware of how ACPYPE works.
 If you have suggestions about how to improve this tutorial, please send a
 comment to alanwilter@gmail.com.
 
-**NB:** Besides **acpype**, **antechamber** and **babel**, you will need GROMACS, which
+**NB:** Besides **acpype**, **antechamber** and **openbabel**, you will need GROMACS, which
 comes with AMBER force fields now.
 
-
-```bash
-cd
-git clone https://github.com/alanwilter/acpype.git
-alias acpype='~/acpype/acpype/acpype.py'
-tar xfz amber18.tar.gz
-source amber18/amber.sh
-```
+See [HERE](https://github.com/alanwilter/acpype) the several ways you may obtain the tools needed above.
 
 ## Getting GROMACS
 
 Install [GROMACS](http://www.gromacs.org/).
 Something like:
 
-  * `conda install -c bioconda gromacs # if you use conda, or`
+* `conda install -c bioconda gromacs # if you use conda, or`
 
-  * `sudo apt-get install gromacs # if you use Ubuntu Linux, or`
+* `sudo apt-get install gromacs # if you use Ubuntu Linux, or`
 
-  * `brew install gromacs # if you use Mac`
+* `brew install gromacs # if you use Mac`
 
 should do the trick.
+
+For this tutorial, I'm using `GROMACS 2019.1`, `AmberTools 21.11` and `OpenBabel 3.1.0`, all installed via `conda`. And the latest `ACPYPE`, version `2021.12.14`.
 
 ## Running an Example
 
@@ -42,13 +35,14 @@ This is for protein 1BVG.pdb (get it at [PDB](http://www.pdb.org)), a homodimer
 (HIV protease) with a ligand called DMP. We will use force field Amber99SB.
 
 Luckily, this pdb file has all hydrogens for the ligand, which is necessary for
-**antechamber**. One can use either, e.g., `babel -h _mol_w/o_H_.pdb _mol_with_H.pdb`
+**antechamber**. One can use either, e.g., `obabel -h _mol_w/o_H_.pdb _mol_with_H.pdb`
 or [YASARA View](http://www.yasara.org) to automatically add missing hydrogens to
 your compound. The former just puts 'H' for atom names while the latter puts
 more meaningful atom name, e.g., 'HCA' for a H bonded to a CA and not a simply
-'H' as **babel** does.
+'H' as **obabel** does.
 
 In a script-like way:
+
 ```bash
 mkdir acpype_tutorial
 cd acpype_tutorial
@@ -62,12 +56,12 @@ grep 'HETATM' 1BVG.pdb>| Ligand.pdb
 cp Protein.pdb ProteinAmber.pdb
 
 # Process with pdb2gmx and define water
+# It's a simple tutorial, you should always check for CYS bridges, HIS and other residues that
+# may have different protonation states.
 gmx pdb2gmx -ff amber99sb -f ProteinAmber.pdb -o Protein2.pdb -p Protein.top -water spce -ignh
 
-antechamber -i Ligand.pdb -o Ligand.mol2 -fi pdb -fo mol2 -c gas
-
-# Generate Ligand topology file with acpype (GAFF)
-acpype -di Ligand.mol2 -c gas
+# Generate Ligand topology file with acpype (GAFF2 by default now)
+acpype -di Ligand.pdb
 
 # Merge Protein2.pdb + updated Ligand_NEW.pdb -> Complex.pdb
 grep -h ATOM Protein2.pdb Ligand.acpype/Ligand_NEW.pdb >| Complex.pdb
@@ -101,9 +95,9 @@ emstep      = 0.01          ; Minimization step size
 nsteps      = 200           ; Maximum number of (minimization) steps to perform
 
 ; Parameters describing how to find the neighbors of each atom and how to calculate the interactions
-nstlist         = 1         ; Frequency to update the neighbor list and long range forces
-cutoff-scheme   = Verlet    ; Buffered neighbor searching
-ns_type         = grid      ; Method to determine neighbor list (simple, grid)
+nstlist         = 1         ; Frequency to update the neighbours list and long range forces
+cutoff-scheme   = Verlet    ; Buffered neighbours searching
+ns_type         = grid      ; Method to determine neighbours list (simple, grid)
 coulombtype     = cutoff    ; Treatment of long range electrostatic interactions
 rcoulomb        = 1.0       ; Short-range electrostatic cut-off
 rvdw            = 1.0       ; Short-range Van der Waals cut-off
@@ -120,9 +114,9 @@ emstep      = 0.01          ; Minimization step size
 nsteps      = 200           ; Maximum number of (minimization) steps to perform (should be 50000)
 
 ; Parameters describing how to find the neighbors of each atom and how to calculate the interactions
-nstlist         = 1         ; Frequency to update the neighbor list and long range forces
-cutoff-scheme   = Verlet    ; Buffered neighbor searching
-ns_type         = grid      ; Method to determine neighbor list (simple, grid)
+nstlist         = 1         ; Frequency to update the neighbours list and long range forces
+cutoff-scheme   = Verlet    ; Buffered neighbours searching
+ns_type         = grid      ; Method to determine neighbours list (simple, grid)
 coulombtype     = PME       ; Treatment of long range electrostatic interactions
 rcoulomb        = 1.0       ; Short-range electrostatic cut-off
 rvdw            = 1.0       ; Short-range Van der Waals cut-off
@@ -149,8 +143,8 @@ constraints             = h-bonds   ; bonds involving H are constrained
 lincs_iter              = 1         ; accuracy of LINCS
 lincs_order             = 4         ; also related to accuracy
 ; Nonbonded settings
-cutoff-scheme           = Verlet    ; Buffered neighbor searching
-ns_type                 = grid      ; search neighboring grid cells
+cutoff-scheme           = Verlet    ; Buffered neighbour searching
+ns_type                 = grid      ; search neighbouring grid cells
 nstlist                 = 10        ; 20 fs, largely irrelevant with Verlet
 rcoulomb                = 1.0       ; short-range electrostatic cutoff (in nm)
 rvdw                    = 1.0       ; short-range van der Waals cutoff (in nm)
@@ -178,17 +172,18 @@ EOF
 gmx grompp -f ions.mdp -c Complex_b4ion.pdb -p Complex.top -o Complex_b4ion.tpr
 cp Complex.top Complex_ion.top
 
+# SOL group
 echo 15| gmx genion -s Complex_b4ion.tpr -o Complex_b4em.pdb -neutral -conc 0.15 -p Complex_ion.top
 
 mv Complex_ion.top Complex.top
 
-# Run minimisaton
+# Run minimisation
 gmx grompp -f em.mdp -c Complex_b4em.pdb -p Complex.top -o em.tpr
-gmx_d mdrun -v -deffnm em
+gmx mdrun -ntmpi 1 -v -deffnm em
 
 # Run a short simulation
 gmx grompp -f md.mdp -c em.gro -p Complex.top -o md.tpr # -r em.gro
-gmx_d mdrun -v -deffnm md
+gmx mdrun -ntmpi 1 -v -deffnm md
 
 # Create vmd.tcl file
 cat << EOF >| vmd.tcl
@@ -223,3 +218,4 @@ vmd md.gro md.xtc -e vmd.tcl
 ```
 
 Voila!
+*(updated on `22 Dec 2021`)*
