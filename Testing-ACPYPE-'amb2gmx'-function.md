@@ -6,8 +6,8 @@
 * Using **amb2gmx.pl** or even the modified **amb2gmx_dihe.pl** (kindly provided by Guillem Portella), and the relative error is at least 0.017%, roughly twofold above ACPYPE's error.
 * If converting AMBER improper and proper dihedrals to GROMACS, the latter by using the multiple terms instead of RBs, and using `funct = 1` for all improper and proper dihedrals (instead of `9` and `4`), the results are simply the same.
 * ACPYPE is an alternative way to use PARMBSC0 in GROMACS.
-* Using GROMACS 19.1 (the last known version to allow SPE in vacuum)
-* Convert Amber (kCal/mol) -> GMX kJ/mol: x 4.184
+* Using GROMACS 19.1 (the last known version to allow SPE in vacuum) and `acpype 2022.1.3`.
+* Convert Amber (kCal/mol) -> GMX kJ/mol: x 4.184.
 
 ### Table Sander ff99SB x ff99BSC0
 
@@ -54,22 +54,22 @@ Please see the script and its comments below. You may be able to reproduce the r
 
 ```bash
 # $AMBERHOME/dat/leap/parm/frcmod.parmbsc0: fixed CI mass to 12.01
-# def error(a,b): return abs(a - b)/max(a,b) **100
-# using gromacs 4.5; amb2gmx_dihe.pl provided by Guillem Portella
+# def error(a,b): return abs(a - b) / max(abs(a), abs(b)) * 100
+# used gromacs 4.5 originally, currently 19.1; amb2gmx_dihe.pl provided by Guillem Portella
 
-wget -c "http://www.pdbe.org/download/1BNA" -O 1BNA.pdb
+wget https://files.rcsb.org/download/1BNA.pdb
 
-# Assuming DNA.pdb (= 1BNQ.pdb)
+# Assuming DNA.pdb (= 1BNA.pdb)
 grep 'ATOM  ' 1BNA.pdb >| DNA.pdb
 
 # Create a input file with commands for tleap and run it
 cat << EOF >| leap.in
-source leaprc.ff99SB
+source oldff/leaprc.ff99SB
 dna = loadpdb DNA.pdb
-saveamberparm dna DnaAmberSB.prmtop DnaAmber.inpcrd
-source leaprc.ff99bsc0
+saveamberparm dna DnaAmberSB.prmtop DnaAmber0.inpcrd
+source oldff/leaprc.ff99bsc0
 dna = loadpdb DNA.pdb
-saveamberparm dna DnaAmberBSC0.prmtop DnaAmber.inpcrd
+saveamberparm dna DnaAmberBSC0.prmtop DnaAmber0.inpcrd
 savepdb dna DnaAmber.pdb
 quit
 EOF
@@ -88,7 +88,7 @@ EOF
 
 # Round off DnaAmber.inpcrd to 3 decimals to equals DnaAmber.pdb
 cat << EOF >| round.py
-inp = open('DnaAmber.inpcrd').readlines()
+inp = open('DnaAmber0.inpcrd').readlines()
 new = inp[:2]
 for line in inp[2:]:
     n = len(line.split())
@@ -159,9 +159,9 @@ EOF
 ###################
 ### ACPYPE 99SB ### DIHE FUNCT 3 (amber prop. dihe -> RB), 1 (amber impr. dihe.)
 ###################
-acpype -p DnaAmberSB.prmtop -x DnaAmber.inpcrd
-gmx grompp -f SPE.mdp -c DnaAmber.pdb -p DnaAmberSB_GMX.top -o speSB.tpr
-gmx mdrun -v -deffnm speSB
+acpype -p DnaAmberSB.prmtop -x DnaAmber.inpcrd -z
+gmx grompp -f SPE.mdp -c DnaAmber.pdb -p DnaAmberSB.amb2gmx/DnaAmberSB_GMX.top -o speSB.tpr
+gmx mdrun -nt 1 -v -deffnm speSB
 echo 1 2 3 4 5 6 7 8 9 | gmx energy -f speSB.edr
 # (R3)
 Bond                        394.773         --          0          0  (kJ/mol)
@@ -170,19 +170,27 @@ Proper Dih.                 2.64546         --          0          0  (kJ/mol)
 Ryckaert-Bell.              1930.78         --          0          0  (kJ/mol)
 LJ-14                       1102.35         --          0          0  (kJ/mol)
 Coulomb-14                 -12472.5         --          0          0  (kJ/mol)
-LJ (SR)                    -1534.28         --          0          0  (kJ/mol)
-Coulomb (SR)                15274.7         --          0          0  (kJ/mol)
-Potential                   8167.49         --          0          0  (kJ/mol)
+LJ (SR)                    -1534.28/29      --          0          0  (kJ/mol)
+Coulomb (SR)                15274.7/5       --          0          0  (kJ/mol)
+Potential                   8167.49/36      --          0          0  (kJ/mol)
 
-### NOTE: R3 x R1: DnaAmberSB_GMX x DnaAmberSB.mdinfo |errors|: bond=0.001, ang=0.000, dih=0.000, vdW14=0.000, QQ14=0.000, vdW=0.000, QQ=0.005, pot=0.009
+### NOTE: R3 x R1: DnaAmberSB_GMX x DnaAmberSB.mdinfo |errors|:
+# ANGLE     : 0.00017%
+# BOND      : 0.00065%
+# DIHED     : 0.00027%
+# EPTOT     : 0.00721%
+# VDW14     : 0.00007%
+# VDW       : 0.00055%
+# QQ14      : 0.00016%
+# QQ        : 0.00329%
 
 #####################
 ### ACPYPE 99BSC0 ### DIHE DIHE FUNCT 3 (amber prop. dihe. -> RB), 1 (amber impr. dihe. and bsc0 dihe.)
 #####################
-acpype -p DnaAmberBSC0.prmtop -x DnaAmber.inpcrd
-\mv DnaAmberBSC0_GMX.top DnaAmberBSC0_GMX_31.top
-gmx gmx grompp -f SPE.mdp -c DnaAmber.pdb -p DnaAmberBSC0_GMX_31.top -o speBSC0_31.tpr
-gmx gmx mdrun -v -deffnm speBSC0_31
+acpype -p DnaAmberBSC0.prmtop -x DnaAmber.inpcrd -z
+\cp DnaAmberBSC0.amb2gmx/DnaAmberBSC0_GMX.top DnaAmberBSC0_GMX_31.top
+gmx grompp -f SPE.mdp -c DnaAmber.pdb -p DnaAmberBSC0_GMX_31.top -o speBSC0_31.tpr
+gmx mdrun -nt 1 -v -deffnm speBSC0_31
 echo 1 2 3 4 5 6 7 8 9 | gmx energy -f speBSC0_31.edr
 # (R4)
 Bond                        394.773         --          0          0  (kJ/mol)
@@ -191,18 +199,27 @@ Proper Dih.                  135.56         --          0          0  (kJ/mol)
 Ryckaert-Bell.              1824.73         --          0          0  (kJ/mol)
 LJ-14                       1102.35         --          0          0  (kJ/mol)
 Coulomb-14                 -12472.5         --          0          0  (kJ/mol)
-LJ (SR)                    -1534.28         --          0          0  (kJ/mol)
-Coulomb (SR)                15274.7         --          0          0  (kJ/mol)
-Potential                   8194.35         --          0          0  (kJ/mol)
+LJ (SR)                    -1534.28/29        --          0          0  (kJ/mol)
+Coulomb (SR)                15274.7/5        --          0          0  (kJ/mol)
+Potential                   8194.35/22        --          0          0  (kJ/mol)
 
-### NOTE: R4 x R2: DnaAmberBSC0_GMX x DnaAmberBSC0.mdinfo |errors|: bond=0.001, ang=0.000, dih=0.000, vdW14=0.000, QQ14=0.000, vdW=0.000, QQ=0.005, pot=0.009 (same values as NOTE: R3 x R1)
+### NOTE: R4 x R2: DnaAmberBSC0_GMX x DnaAmberBSC0.mdinfo |errors|:
+# ANGLE     : 0.00017%
+# BOND      : 0.00065%
+# DIHED     : 0.00033%
+# EPTOT     : 0.00712%
+# VDW14     : 0.00007%
+# VDW       : 0.00055%
+# QQ14      : 0.00016%
+# QQ        : 0.00329%
+# Only DIHED differs from NOTE: R3 x R1), hence EPTOT as well
 
 ####################
 ### AMB2GMX 99SB ###  DIHE DIHE FUNCT 3, 3 (RB for all dihe.)
 ####################
 ~/Programmes/amb2gmx.pl --prmtop DnaAmberSB.prmtop --crd DnaAmber.inpcrd --outname DnaAmb2gmxSB --debug
 gmx grompp -f SPE.mdp -c DnaAmber.pdb -p DnaAmb2gmxSB.top -o speAmb2gmxSB.tpr
-gmx mdrun -v -deffnm speAmb2gmxSB
+gmx mdrun -nt 1 -v -deffnm speAmb2gmxSB
 echo 1 2 3 4 5 6 7 8 | gmx energy -f speAmb2gmxSB.edr
 # (R5)
 Bond                        394.773         --          0          0  (kJ/mol)
@@ -221,7 +238,7 @@ Potential                   8168.17         --          0          0  (kJ/mol)
 ######################
 ~/Programmes/amb2gmx.pl --prmtop DnaAmberBSC0.prmtop --crd DnaAmber.inpcrd --outname DnaAmb2gmxBSC0 --debug
 gmx grompp -f SPE.mdp -c DnaAmber.pdb -p DnaAmb2gmxBSC0.top -o speAmb2gmxBSC0.tpr
-gmx mdrun -v -deffnm speAmb2gmxBSC0
+gmx mdrun -nt 1 -v -deffnm speAmb2gmxBSC0
 echo 1 2 3 4 5 6 7 8 | gmx energy -f speAmb2gmxBSC0.edr
 # (R6)
 Bond                        394.773         --          0          0  (kJ/mol)
@@ -238,9 +255,9 @@ Potential                   8432.04         --          0          0  (kJ/mol)
 ##################
 ### GMX45 99SB ### DIHE FUNCT 9 (amber prop. dihe.), 4 (amber impr. dihe.)
 ##################
-pdb2gmx -f DnaAmber.pdb -o DnaAmberSBGMX45.pdb -ff amber99sb -water none -p DnaAmberSBGMX45
+gmx pdb2gmx -f DnaAmber.pdb -o DnaAmberSBGMX45.pdb -ff amber99sb -water none -p DnaAmberSBGMX45
 gmx grompp -f SPE.mdp -c DnaAmber.pdb -p DnaAmberSBGMX45.top -o speSBGMX45.tpr
-gmx mdrun -v -deffnm speSBGMX45
+gmx mdrun -nt 1 -v -deffnm speSBGMX45
 echo 1 2 3 4 5 6 7 8 9 | gmx energy -f speSBGMX45.edr
 # (R7)
 Bond                        394.772         --          0          0  (kJ/mol)
@@ -260,7 +277,7 @@ Potential                   8167.36         --          0          0  (kJ/mol)
 ###########################
 ~/Programmes/amb2gmx_dihe.pl --prmtop DnaAmberBSC0.prmtop --crd DnaAmber.inpcrd --outname DnaAmb2gmx_diheBSC0 --debug
 gmx grompp -f SPE.mdp -c DnaAmber.pdb -p DnaAmb2gmx_diheBSC0.top -o DnaAmb2gmx_diheBSC0.tpr
-gmx mdrun -v -deffnm DnaAmb2gmx_diheBSC0
+gmx mdrun -nt 1 -v -deffnm DnaAmb2gmx_diheBSC0
 echo 1 2 3 4 5 6 7 8 9 | gmx energy -f DnaAmb2gmx_diheBSC0.edr
 # (R8)
 Bond                        394.773         --          0          0  (kJ/mol)
@@ -278,10 +295,10 @@ Potential                   8195.71         --          0          0  (kJ/mol)
 ###########################
 ### ACPYPE GMX45 99BSC0 ### DIHE FUNCT 9 (amber prop. dihe.), 4 (amber impr. dihe. and bsc0 dihe.)
 ###########################
-acpype -p DnaAmberBSC0.prmtop -x DnaAmber.inpcrd -r
-\mv DnaAmberBSC0_GMX.top DnaAmberBSC0_GMX_94.top
+acpype -p DnaAmberBSC0.prmtop -x DnaAmber.inpcrd
+\cp DnaAmberBSC0.amb2gmx/DnaAmberBSC0_GMX.top DnaAmberBSC0_GMX_94.top
 gmx grompp -f SPE.mdp -c DnaAmber.pdb -p DnaAmberBSC0_GMX_94.top -o speBSC0_94.tpr
-gmx mdrun -v -deffnm speBSC0_94
+gmx mdrun -nt 1 -v -deffnm speBSC0_94
 echo 1 2 3 4 5 6 7 8 9 | gmx energy -f speBSC0_94.edr
 # (R9)
 Bond                        394.773         --          0          0  (kJ/mol)
@@ -296,7 +313,7 @@ Potential                   8194.35         --          0          0  (kJ/mol)
 
 # Replacing in DnaAmberBSC0_GMX.top dihedrals funct 9 and 4 by 1 and 1 (DIHE FUNCT 1, 1)
 gmx grompp -f SPE.mdp -c DnaAmber.pdb -p DnaAmberBSC0_GMX_11.top -o speBSC0_11.tpr
-gmx mdrun -v -deffnm speBSC0_11
+gmx mdrun -nt1 -v -deffnm speBSC0_11
 echo 1 2 3 4 5 6 7 8 | gmx energy -f speBSC0_11.edr
 # (R10)
 Bond                        394.773         --          0          0  (kJ/mol)
