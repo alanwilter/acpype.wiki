@@ -25,7 +25,7 @@ Something like:
 
 * `brew install gromacs # if you use Mac`
 
-should do the trick.
+Should do the trick.
 
 For this tutorial, I'm using `GROMACS 2019.1`, `AmberTools 21.11` and `OpenBabel 3.1.0`, all installed via `conda`. And the latest `ACPYPE`, version `2021.12.14`.
 
@@ -48,7 +48,7 @@ mkdir acpype_tutorial
 cd acpype_tutorial
 
 # Assuming Complex.pdb (= 1BVG.pdb), split it in Protein.pdb and Ligand.pdb
-wget http://www.ebi.ac.uk/pdbe/entry-files/download/pdb1bvg.ent -O 1BVG.pdb
+wget http://www.pdb.org/pdb/files/1BVG.pdb
 
 grep 'ATOM  ' 1BVG.pdb>| Protein.pdb
 grep 'HETATM' 1BVG.pdb>| Ligand.pdb
@@ -61,7 +61,8 @@ cp Protein.pdb ProteinAmber.pdb
 gmx pdb2gmx -ff amber99sb -f ProteinAmber.pdb -o Protein2.pdb -p Protein.top -water spce -ignh
 
 # Generate Ligand topology file with acpype (GAFF2 by default now)
-acpype -di Ligand.pdb
+acpype -i Ligand.pdb
+# Open Ligand.acpype/acpype.log if you want to know the execution details
 
 # Merge Protein2.pdb + updated Ligand_NEW.pdb -> Complex.pdb
 grep -h ATOM Protein2.pdb Ligand.acpype/Ligand_NEW.pdb >| Complex.pdb
@@ -73,6 +74,7 @@ cp Protein.top Complex.top
 # `#include "Ligand.itp"` has to be inserted right after
 # `#include "amber99sb.ff/forcefield.itp"`
 # line and before `Protein_*.itp` line in _Complex.top_.
+# The command below will do it automatically.
 
 cat Complex.top | sed '/forcefield\.itp\"/a\
 #include "Ligand.itp"
@@ -217,5 +219,5 @@ EOF
 vmd md.gro md.xtc -e vmd.tcl
 ```
 
-Voila!
-*(updated on `22 Dec 2021`)*
+Voilà!
+*(updated on `05 Feb 2022`)*
